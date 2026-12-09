@@ -1,0 +1,19 @@
+rules:
+  - id: dst.actions.script-injection-untrusted-context
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Untrusted event data is interpolated directly in a workflow line. If this is inside a `run:` script it allows
+      script injection (CWE-94). Pass it through an environment variable
+      (env: TITLE: ${{ ... }}) and reference "$TITLE".
+    metadata:
+      cwe: ["CWE-94: Improper Control of Generation of Code"]
+      category: security
+    paths:
+      include:
+        - "*.yml"
+        - "*.yaml"
+    patterns:
+      - pattern-regex: >-
+          \$\{\{\s*github\.(event\.(issue\.(title|body)|pull_request\.(title|body|head\.ref|head\.label)|comment\.body|head_commit\.message|review\.body)|head_ref)\s*\}\}
+      - pattern-not-regex: '(?m)^\s*[A-Z_][A-Z0-9_]*:\s*\$\{\{.*$'

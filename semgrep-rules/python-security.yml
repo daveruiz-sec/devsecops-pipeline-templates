@@ -1,0 +1,83 @@
+rules:
+  - id: dst.python.subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      subprocess call with shell=True. If any part of the command is attacker-influenced this is command injection
+      (CWE-78). Pass an argument list and omit shell=True.
+    metadata:
+      cwe: ["CWE-78: Improper Neutralization of Special Elements used in an OS Command"]
+      owasp: ["A03:2021 - Injection"]
+      category: security
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: dst.python.requests-verify-disabled
+    languages: [python]
+    severity: ERROR
+    message: >-
+      TLS certificate verification is disabled (verify=False), which allows man-in-the-middle attacks (CWE-295).
+      Fix the trust store (REQUESTS_CA_BUNDLE) instead of disabling verification.
+    metadata:
+      cwe: ["CWE-295: Improper Certificate Validation"]
+      owasp: ["A02:2021 - Cryptographic Failures"]
+      category: security
+    pattern: requests.$FUNC(..., verify=False, ...)
+
+  - id: dst.python.flask-debug-enabled
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Flask app started with debug=True. The Werkzeug debugger allows remote code execution if exposed (CWE-489).
+      Control debug via configuration and never enable it in production.
+    metadata:
+      cwe: ["CWE-489: Active Debug Code"]
+      owasp: ["A05:2021 - Security Misconfiguration"]
+      category: security
+    pattern: $APP.run(..., debug=True, ...)
+
+  - id: dst.python.yaml-unsafe-load
+    languages: [python]
+    severity: ERROR
+    message: >-
+      yaml.load without a safe loader can construct arbitrary Python objects (CWE-502). Use yaml.safe_load.
+    metadata:
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+      owasp: ["A08:2021 - Software and Data Integrity Failures"]
+      category: security
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader)
+      - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader)
+      - pattern-not: yaml.load(..., Loader=SafeLoader)
+
+  - id: dst.python.s3-public-acl
+    languages: [python]
+    severity: ERROR
+    message: >-
+      S3 object or bucket written with a public ACL (CWE-732). Keep objects private and share via presigned URLs
+      or CloudFront with origin access control.
+    metadata:
+      cwe: ["CWE-732: Incorrect Permission Assignment for Critical Resource"]
+      owasp: ["A01:2021 - Broken Access Control"]
+      category: security
+    pattern-either:
+      - pattern: $CLIENT.put_object(..., ACL="public-read", ...)
+      - pattern: $CLIENT.put_object(..., ACL="public-read-write", ...)
+      - pattern: $CLIENT.put_object_acl(..., ACL="public-read", ...)
+      - pattern: $CLIENT.put_bucket_acl(..., ACL="public-read", ...)
+
+  - id: dst.python.sql-string-building
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL statement built with string formatting (CWE-89). Use parameterized queries:
+      cursor.execute("... WHERE id = %s", (value,)).
+    metadata:
+      cwe: ["CWE-89: SQL Injection"]
+      owasp: ["A03:2021 - Injection"]
+      category: security
+    pattern-either:
+      - pattern: $CUR.execute(f"...{...}...")
+      - pattern: $CUR.execute("..." % ...)
+      - pattern: $CUR.execute("...".format(...))
+      - pattern: $CUR.execute("..." + ...)

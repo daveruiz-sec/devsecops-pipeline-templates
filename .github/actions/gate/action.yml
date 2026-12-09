@@ -1,0 +1,31 @@
+name: Security gate
+description: Summarize SARIF results and fail on findings at or above a severity, honoring expiring exceptions.
+inputs:
+  sarif:
+    description: Space-separated SARIF file paths or globs.
+    required: true
+  fail-on:
+    description: Lowest severity that fails the job (low, medium, high, critical).
+    default: high
+  exceptions:
+    description: Path to the exceptions JSON file (ignored if missing).
+    default: .security-exceptions.json
+  extra-args:
+    description: >-
+      Extra arguments for sarif_gate.py, for example
+      "--tool-default Checkov=medium --rule-level CKV_AWS_20=high".
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Evaluate gate
+      shell: bash
+      env:
+        SARIF_GLOB: ${{ inputs.sarif }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        EXCEPTIONS: ${{ inputs.exceptions }}
+        EXTRA_ARGS: ${{ inputs.extra-args }}
+      run: |
+        # shellcheck disable=SC2086  # intentional word splitting of space-separated inputs
+        python3 "$GITHUB_ACTION_PATH/../../../scripts/sarif_gate.py" \
+          --fail-on "$FAIL_ON" --exceptions "$EXCEPTIONS" $EXTRA_ARGS $SARIF_GLOB

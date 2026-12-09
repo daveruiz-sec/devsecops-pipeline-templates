@@ -1,0 +1,56 @@
+name: Dependency scan (Trivy SCA)
+
+on:
+  workflow_call:
+    inputs:
+      trivy-version:
+        description: Trivy container image tag. Pin to a digest for production use.
+        type: string
+        default: "0.77.0"
+      ignore-unfixed:
+        description: Skip vulnerabilities that have no fixed version yet.
+        type: boolean
+        default: true
+      fail-on:
+        type: string
+        default: high
+      upload-sarif:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy filesystem scan (lockfiles, SBOM-style dependency scan)
+        env:
+          VERSION: ${{ inputs.trivy-version }}
+          IGNORE_UNFIXED: ${{ inputs.ignore-unfixed }}
+        run: |
+          extra=()
+          if [ "$IGNORE_UNFIXED" = "true" ]; then extra+=(--ignore-unfixed); fi
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e TRIVY_CACHE_DIR=/tmp/trivy-cache \
+            -v "$PWD:/src" -w /src \
+            "ghcr.io/aquasecurity/trivy:${VERSION}" \
+            fs --scanners vuln --format sarif --output trivy.sarif "${extra[@]}" .
+      - name: Gate
+        uses: $/.github/actions/gate # same repository and commit as this workflow
+        with:
+          sarif: trivy.sarif
+          fail-on: ${{ inputs.fail-on }}
+      - name: Upload SARIF
+        if: ${{ always() && inputs.upload-sarif }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy.sarif
+          category: trivy

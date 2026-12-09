@@ -1,0 +1,59 @@
+name: Semgrep (SAST)
+
+on:
+  workflow_call:
+    inputs:
+      semgrep-version:
+        description: Pinned Semgrep version installed from PyPI.
+        type: string
+        default: "1.188.0"
+      configs:
+        description: Space-separated Semgrep configs (registry packs or paths).
+        type: string
+        default: "p/ci p/owasp-top-ten"
+      fail-on:
+        type: string
+        default: high
+      upload-sarif:
+        description: Upload results to GitHub code scanning (needs GHAS or a public repository).
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Semgrep
+        env:
+          VERSION: ${{ inputs.semgrep-version }}
+        run: pip install --quiet "semgrep==${VERSION}"
+      - name: Scan
+        env:
+          CONFIGS: ${{ inputs.configs }}
+        run: |
+          args=()
+          for c in $CONFIGS; do args+=(--config "$c"); done
+          semgrep scan --metrics=off --sarif --output semgrep.sarif "${args[@]}" .
+      - name: Gate
+        uses: $/.github/actions/gate # same repository and commit as this workflow
+        with:
+          sarif: semgrep.sarif
+          fail-on: ${{ inputs.fail-on }}
+      - name: Upload SARIF
+        if: ${{ always() && inputs.upload-sarif }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep

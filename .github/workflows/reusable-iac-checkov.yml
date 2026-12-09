@@ -1,0 +1,81 @@
+name: IaC scan (Checkov)
+
+on:
+  workflow_call:
+    inputs:
+      checkov-version:
+        type: string
+        default: "3.4.14"
+      frameworks:
+        description: Comma-separated Checkov frameworks.
+        type: string
+        default: "terraform,cloudformation,dockerfile,kubernetes,github_actions"
+      directory:
+        type: string
+        default: "."
+      fail-on:
+        type: string
+        default: high
+      blocking-checks:
+        description: >-
+          Comma-separated Checkov check IDs forced to high severity. Checkov sets security-severity when a
+          check defines one, and the gate uses that score. Checks with no severity are reported as medium.
+          IDs listed here always count as high, so they still fail at fail-on=high if Checkov rates them lower.
+        type: string
+        default: "CKV_AWS_1,CKV_AWS_3,CKV_AWS_16,CKV_AWS_17,CKV_AWS_19,CKV_AWS_20,CKV_AWS_24,CKV_AWS_25,CKV_AWS_41,\
+          CKV_AWS_49,CKV_AWS_53,CKV_AWS_54,CKV_AWS_55,CKV_AWS_56,CKV_AWS_57"
+      upload-sarif:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Checkov
+        env:
+          VERSION: ${{ inputs.checkov-version }}
+        run: pip install --quiet "checkov==${VERSION}"
+      - name: Scan
+        env:
+          FRAMEWORKS: ${{ inputs.frameworks }}
+          DIRECTORY: ${{ inputs.directory }}
+        run: |
+          mkdir -p checkov-out
+          # --soft-fail: the gate step decides pass/fail so exceptions and summaries are consistent across tools
+          checkov -d "$DIRECTORY" --framework "$FRAMEWORKS" --quiet --soft-fail \
+            --output sarif --output-file-path checkov-out
+          mv checkov-out/results_sarif.sarif checkov.sarif
+      - name: Build severity overrides
+        id: severity
+        env:
+          BLOCKING: ${{ inputs.blocking-checks }}
+        run: |
+          args="--tool-default Checkov=medium"
+          IFS=',' read -r -a ids <<< "$BLOCKING"
+          for id in "${ids[@]}"; do args="$args --rule-level ${id// /}=high"; done
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+      - name: Gate
+        uses: $/.github/actions/gate # same repository and commit as this workflow
+        with:
+          sarif: checkov.sarif
+          fail-on: ${{ inputs.fail-on }}
+          extra-args: ${{ steps.severity.outputs.args }}
+      - name: Upload SARIF
+        if: ${{ always() && inputs.upload-sarif }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: checkov.sarif
+          category: checkov
