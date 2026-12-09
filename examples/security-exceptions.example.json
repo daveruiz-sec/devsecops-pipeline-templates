@@ -1,0 +1,9 @@
+[
+  {
+    "rule": "CKV_AWS_18",
+    "path": "terraform/logging/*.tf",
+    "reason": "Access logging bucket cannot log to itself; compensating control: CloudTrail data events.",
+    "owner": "platform-team",
+    "expires": "2027-06-30"
+  }
+]

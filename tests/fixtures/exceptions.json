@@ -1,0 +1,20 @@
+[
+  {
+    "rule": "dst.python.sql-string-building",
+    "path": "app/*.py",
+    "reason": "Legacy report query, input is validated enum; rewrite tracked in TICKET-1",
+    "owner": "app-team",
+    "expires": "2027-06-30"
+  },
+  {
+    "rule": "CVE-2099-0001",
+    "reason": "Not reachable; fix scheduled",
+    "owner": "app-team",
+    "expires": "2026-01-01"
+  },
+  {
+    "rule": "X",
+    "reason": "",
+    "expires": "2027-01-01"
+  }
+]

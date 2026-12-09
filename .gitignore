@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+# Generated scan reports. Committed fixtures under tests/fixtures/ stay tracked.
+*.sarif
+!tests/fixtures/*.sarif
+gitleaks-report.json
+.env
+.DS_Store

@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install pytest ruff yamllint
+      - run: ruff check .
+      - run: yamllint .
+      - run: pytest -q
+
+  semgrep-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install "semgrep==1.188.0"
+      - name: Rule unit tests
+        run: semgrep --metrics=off --test semgrep-rules
+      - name: Workflow rule fixtures
+        run: |
+          semgrep --metrics=off --quiet --error \
+            --config semgrep-rules/github-actions.yml \
+            tests/semgrep-fixtures/workflow-safe.yml
+          if semgrep --metrics=off --quiet --error \
+            --config semgrep-rules/github-actions.yml \
+            tests/semgrep-fixtures/workflow-vulnerable.yml; then
+            echo "expected the vulnerable fixture to be flagged"
+            exit 1
+          fi
+
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        # actionlint 1.7.12 predates the $/ same-repository action syntax.
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 \
+            -color \
+            -ignore 'specifying action "\$/'

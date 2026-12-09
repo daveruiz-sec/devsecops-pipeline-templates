@@ -1,0 +1,45 @@
+# Copy to .github/workflows/security.yml in your repository.
+# Replace @main with a full commit SHA of this repository once you have reviewed it.
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1" # weekly: catches newly disclosed CVEs in unchanged code
+
+permissions:
+  contents: read
+
+jobs:
+  sast:
+    uses: daveruiz-sec/devsecops-pipeline-templates/.github/workflows/reusable-semgrep.yml@main
+    permissions:
+      contents: read
+      security-events: write
+
+  sca:
+    uses: daveruiz-sec/devsecops-pipeline-templates/.github/workflows/reusable-sca-trivy.yml@main
+    permissions:
+      contents: read
+      security-events: write
+
+  iac:
+    uses: daveruiz-sec/devsecops-pipeline-templates/.github/workflows/reusable-iac-checkov.yml@main
+    permissions:
+      contents: read
+      security-events: write
+
+  secrets:
+    uses: daveruiz-sec/devsecops-pipeline-templates/.github/workflows/reusable-secrets-gitleaks.yml@main
+    permissions:
+      contents: read
+      security-events: write
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    uses: daveruiz-sec/devsecops-pipeline-templates/.github/workflows/reusable-dependency-review.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
