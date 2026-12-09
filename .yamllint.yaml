@@ -1,0 +1,13 @@
+extends: default
+
+rules:
+  # GitHub Actions workflows omit the document start marker.
+  document-start: disable
+  # `on:` is a workflow key, not a boolean.
+  truthy:
+    check-keys: false
+  # Pin comments are written as `action@sha # v1.2.3`.
+  comments:
+    min-spaces-from-content: 1
+  line-length:
+    max: 120
