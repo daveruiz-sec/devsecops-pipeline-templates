@@ -4,7 +4,9 @@ on:
   workflow_call:
     inputs:
       trivy-version:
-        description: Trivy container image tag. Pin to a digest for production use.
+        description: >-
+          Image tag (0.77.0) or digest (sha256:...). Digests are pulled with @ and tags with :.
+          A value containing / is used as the full image reference.
         type: string
         default: "0.77.0"
       ignore-unfixed:
@@ -38,10 +40,16 @@ jobs:
         run: |
           extra=()
           if [ "$IGNORE_UNFIXED" = "true" ]; then extra+=(--ignore-unfixed); fi
+          # Docker references are name:tag or name@digest, never name:sha256:...
+          case "$VERSION" in
+            sha256:*) image="ghcr.io/aquasecurity/trivy@${VERSION}" ;;
+            */*) image="$VERSION" ;;
+            *) image="ghcr.io/aquasecurity/trivy:${VERSION}" ;;
+          esac
           docker run --rm --user "$(id -u):$(id -g)" \
             -e TRIVY_CACHE_DIR=/tmp/trivy-cache \
             -v "$PWD:/src" -w /src \
-            "ghcr.io/aquasecurity/trivy:${VERSION}" \
+            "$image" \
             fs --scanners vuln --format sarif --output trivy.sarif "${extra[@]}" .
       - name: Gate
         uses: $/.github/actions/gate # same repository and commit as this workflow

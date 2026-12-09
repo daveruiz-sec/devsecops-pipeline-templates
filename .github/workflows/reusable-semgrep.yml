@@ -45,7 +45,8 @@ jobs:
         run: |
           args=()
           for c in $CONFIGS; do args+=(--config "$c"); done
-          semgrep scan --metrics=off --sarif --output semgrep.sarif "${args[@]}" .
+          # --strict fails the job on parse and internal errors instead of publishing a partial SARIF.
+          semgrep scan --metrics=off --strict --sarif --output semgrep.sarif "${args[@]}" .
       - name: Gate
         uses: $/.github/actions/gate # same repository and commit as this workflow
         with:

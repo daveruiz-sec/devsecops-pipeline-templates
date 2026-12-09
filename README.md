@@ -51,7 +51,7 @@ pip install semgrep==1.188.0 && semgrep --metrics=off --test semgrep-rules
 
 ## Limitations
 
-Trivy and Gitleaks run from versioned container tags; override the version input with an image digest for a stronger pin.
+Trivy and Gitleaks accept a version tag or a `sha256:` digest. A digest is pulled with `@` and a tag with `:`.
 The `$/` gate reference needs Actions runner 2.336.0 or newer (current GitHub-hosted runners) and is not available on
 GitHub Enterprise Server. Registry Semgrep packs need network access. SARIF upload to code scanning needs GitHub
 Advanced Security on private repositories.
